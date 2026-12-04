@@ -1,0 +1,51 @@
+{
+  "hosts": ["Worker-A", "Worker-B", "Worker-C", "Worker-D", "Worker-E"],
+  "services": [
+    "Auth-P", "Auth-R", "Pay-P", "Pay-R", "Order",
+    "Inven", "Telem", "Batch", "DB-P", "DB-R"
+  ],
+  "service_metadata": {
+    "Auth-P": {"full_name": "Auth Primary", "tier": "Security Core"},
+    "Auth-R": {"full_name": "Auth Replica", "tier": "Security Core"},
+    "Pay-P":  {"full_name": "Payment Primary", "tier": "Security Core"},
+    "Pay-R":  {"full_name": "Payment Replica", "tier": "Security Core"},
+    "Order":  {"full_name": "Order Engine", "tier": "Commerce"},
+    "Inven":  {"full_name": "Inventory Manager", "tier": "Commerce"},
+    "Telem":  {"full_name": "Telemetry Ingest", "tier": "Observability"},
+    "Batch":  {"full_name": "Batch Worker", "tier": "Background"},
+    "DB-P":   {"full_name": "DB Proxy Primary", "tier": "Data Layer"},
+    "DB-R":   {"full_name": "DB Proxy Replica", "tier": "Data Layer"}
+  },
+  "constraints": [
+    ["Auth-P", "Auth-R"], ["Pay-P", "Pay-R"], ["DB-P", "DB-R"],
+    ["Pay-P", "Telem"], ["Pay-R", "Telem"], ["DB-P", "Batch"],
+    ["DB-R", "Batch"], ["Auth-P", "Pay-P"], ["Auth-P", "Pay-R"],
+    ["Auth-R", "Pay-P"], ["Auth-R", "Pay-R"], ["Order", "Telem"],
+    ["Order", "Batch"], ["Inven", "Batch"], ["DB-P", "Telem"],
+    ["DB-R", "Telem"], ["Auth-P", "DB-P"], ["Auth-R", "DB-R"],
+    ["Order", "Inven"], ["Pay-P", "DB-P"], ["Pay-R", "DB-R"]
+  ],
+  "constraint_metadata": [
+    {"u": "Auth-P", "v": "Auth-R", "category": "ha", "reason": "HA Isolation (Auth Primary vs. Replica)"},
+    {"u": "Pay-P",  "v": "Pay-R",  "category": "ha", "reason": "HA Isolation (Payment Primary vs. Replica)"},
+    {"u": "DB-P",   "v": "DB-R",   "category": "ha", "reason": "HA Isolation (DB Proxy Primary vs. Replica)"},
+    {"u": "Pay-P",  "v": "Telem",  "category": "contention", "reason": "I/O Contention (Payment Primary vs. Telemetry)"},
+    {"u": "Pay-R",  "v": "Telem",  "category": "contention", "reason": "I/O Contention (Payment Replica vs. Telemetry)"},
+    {"u": "DB-P",   "v": "Batch",  "category": "contention", "reason": "CPU Contention (DB Primary vs. Batch Worker)"},
+    {"u": "DB-R",   "v": "Batch",  "category": "contention", "reason": "CPU Contention (DB Replica vs. Batch Worker)"},
+    {"u": "Auth-P", "v": "Pay-P",  "category": "security", "reason": "Security Zone (Auth Primary vs. Payment Primary)"},
+    {"u": "Auth-P", "v": "Pay-R",  "category": "security", "reason": "Security Zone (Auth Primary vs. Payment Replica)"},
+    {"u": "Auth-R", "v": "Pay-P",  "category": "security", "reason": "Security Zone (Auth Replica vs. Payment Primary)"},
+    {"u": "Auth-R", "v": "Pay-R",  "category": "security", "reason": "Security Zone (Auth Replica vs. Payment Replica)"},
+    {"u": "Order",  "v": "Telem",  "category": "contention", "reason": "Buffer Isolation (Order Engine vs. Telemetry)"},
+    {"u": "Order",  "v": "Batch",  "category": "contention", "reason": "Throughput Isolation (Order Engine vs. Batch)"},
+    {"u": "Inven",  "v": "Batch",  "category": "contention", "reason": "Lock Contention (Inventory vs. Batch Worker)"},
+    {"u": "DB-P",   "v": "Telem",  "category": "contention", "reason": "Socket Churn (DB Primary vs. Telemetry)"},
+    {"u": "DB-R",   "v": "Telem",  "category": "contention", "reason": "Socket Churn (DB Replica vs. Telemetry)"},
+    {"u": "Auth-P", "v": "DB-P",   "category": "boundary", "reason": "Credential Boundary (Auth Primary vs. DB Primary)"},
+    {"u": "Auth-R", "v": "DB-R",   "category": "boundary", "reason": "Credential Boundary (Auth Replica vs. DB Replica)"},
+    {"u": "Order",  "v": "Inven",  "category": "boundary", "reason": "Thread Isolation (Order Engine vs. Inventory)"},
+    {"u": "Pay-P",  "v": "DB-P",   "category": "boundary", "reason": "Direct Query Separation (Payment Primary vs. DB Primary)"},
+    {"u": "Pay-R",  "v": "DB-R",   "category": "boundary", "reason": "Direct Query Separation (Payment Replica vs. DB Replica)"}
+  ]
+}

@@ -1,0 +1,2225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dynamic CSP Microservice Scheduler — Interactive Fault Simulator</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --surface-3: #0f172a;
+      --border: #283548;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --gold: #fbbf24;
+      --danger: #ef4444;
+      --success: #10b981;
+
+      /* Distinct Worker Colors (Domains) */
+      --w-a: #10b981;
+      --w-b: #ef4444;
+      --w-c: #3b82f6;
+      --w-d: #f59e0b;
+      --w-e: #8b5cf6;
+
+      /* Constraint Edge Category Colors */
+      --c-ha: #f43f5e;
+      --c-security: #a855f7;
+      --c-contention: #06b6d4;
+      --c-boundary: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #172554 0%, var(--bg) 42%, #070b14 100%);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    /* Header / Hero */
+    .topbar {
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 17, 32, 0.88);
+      backdrop-filter: blur(12px);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+    .topbar-inner {
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 16px;
+      color: #fff;
+      box-shadow: 0 0 20px rgba(99, 102, 241, 0.35);
+    }
+    .brand h1 {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .brand p {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .engine-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      font-size: 12px;
+      font-weight: 600;
+      color: #6ee7b7;
+    }
+    .engine-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 8px #10b981;
+    }
+
+    .container {
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+    }
+
+    /* CSP Concept Guide Strip (Eliminates CSP confusion) */
+    .csp-guide {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .guide-card {
+      background: rgba(17, 24, 39, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+    }
+    .guide-badge {
+      flex-shrink: 0;
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 14px;
+    }
+    .guide-card h3 {
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+    .guide-card p {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    /* Quick Scenario Toolbar */
+    .preset-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+      background: rgba(17, 24, 39, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+    }
+    .preset-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .preset-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+
+    /* Buttons */
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 7px 13px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover { background: #29384e; border-color: #475569; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, #2563eb, #4f46e5);
+      border-color: #6366f1;
+      color: #fff;
+    }
+    .btn-primary:hover { filter: brightness(1.1); }
+    .btn-danger-soft {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+    }
+    .btn-danger-soft:hover { background: rgba(239, 68, 68, 0.25); }
+    .btn-success-soft {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.4);
+      color: #6ee7b7;
+    }
+    .btn-success-soft:hover { background: rgba(16, 185, 129, 0.25); }
+    .btn-active {
+      background: #38bdf8;
+      border-color: #38bdf8;
+      color: #0b1120;
+    }
+
+    /* Main Workspace Grid */
+    .workspace {
+      display: grid;
+      grid-template-columns: 350px minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      background: rgba(17, 24, 39, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .panel-header {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.65);
+    }
+    .panel-header h2 {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .panel-header small {
+      color: var(--muted);
+      font-size: 11.5px;
+    }
+    .panel-body {
+      padding: 14px 16px;
+    }
+
+    /* Left Sidebar: Fault Controls */
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .worker-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .worker-card {
+      border: 1px solid var(--border);
+      background: var(--surface-3);
+      border-radius: 11px;
+      padding: 10px 12px;
+      border-left-width: 5px;
+      transition: all 0.18s ease;
+    }
+    .worker-card.failed {
+      background: rgba(239, 68, 68, 0.08);
+      border-color: rgba(239, 68, 68, 0.45);
+      opacity: 0.92;
+    }
+    .worker-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 7px;
+    }
+    .worker-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 13.5px;
+    }
+    .worker-letter {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .worker-status-tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .tag-online { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; }
+    .tag-offline { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
+    .tag-idle { background: rgba(148, 163, 184, 0.18); color: #cbd5e1; }
+
+    .worker-services {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 8px;
+      min-height: 22px;
+    }
+    .svc-chip {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #e2e8f0;
+      cursor: pointer;
+    }
+    .svc-chip:hover {
+      border-color: var(--gold);
+      background: rgba(251, 191, 36, 0.15);
+    }
+    .svc-chip.migrated {
+      border-color: var(--gold);
+      background: rgba(251, 191, 36, 0.18);
+      color: #fde68a;
+    }
+    .worker-btn {
+      width: 100%;
+      justify-content: center;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    /* Service-only fault selector */
+    .service-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+    }
+    .svc-fault-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-3);
+      border-radius: 8px;
+      padding: 7px 9px;
+      text-align: left;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .svc-fault-btn:hover {
+      border-color: #64748b;
+      background: var(--surface-2);
+    }
+    .svc-fault-btn.faulted {
+      border-color: var(--gold);
+      background: rgba(251, 191, 36, 0.14);
+    }
+    .svc-fault-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .svc-fault-sub {
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+    .mini-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* Right Content Area */
+    .main-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* KPI Metrics Strip */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .metric-card {
+      background: rgba(17, 24, 39, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 15px;
+    }
+    .metric-label {
+      font-size: 11.5px;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .metric-value {
+      font-size: 24px;
+      font-weight: 800;
+      margin-top: 4px;
+      letter-spacing: -0.02em;
+    }
+    .metric-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Alert Banner (Infeasible Ethics Audit) */
+    .audit-banner {
+      display: none;
+      background: rgba(127, 29, 29, 0.35);
+      border: 1px solid rgba(239, 68, 68, 0.65);
+      border-radius: 12px;
+      padding: 14px 16px;
+      color: #fecaca;
+    }
+    .audit-banner.visible { display: block; }
+    .audit-banner h3 {
+      font-size: 14px;
+      font-weight: 800;
+      color: #fca5a5;
+      margin-bottom: 5px;
+    }
+    .audit-banner p { font-size: 13px; margin-bottom: 6px; }
+    .audit-code {
+      font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+      font-size: 12px;
+      background: rgba(0, 0, 0, 0.35);
+      padding: 6px 10px;
+      border-radius: 6px;
+      display: inline-block;
+      color: #fde68a;
+    }
+
+    /* Diagram Controls & Filter Pills */
+    .diagram-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.45);
+    }
+    .filter-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      border: 1px solid var(--border);
+      background: var(--surface-3);
+      color: var(--muted);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pill.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #e0f2fe;
+    }
+    .line-swatch {
+      width: 18px;
+      height: 0;
+      border-top-width: 2.5px;
+      display: inline-block;
+    }
+
+    /* SVG Diagram Stage */
+    .diagram-wrap {
+      position: relative;
+      background: radial-gradient(circle at 50% 45%, #132038 0%, #0b1222 100%);
+      padding: 10px;
+    }
+    svg#cspSvg {
+      width: 100%;
+      height: auto;
+      display: block;
+      user-select: none;
+    }
+    .edge-line {
+      transition: opacity 0.2s ease, stroke-width 0.2s ease;
+      cursor: pointer;
+    }
+    .node-group {
+      cursor: pointer;
+      transition: opacity 0.2s ease;
+    }
+    .node-group:hover .node-circle {
+      filter: brightness(1.12);
+    }
+    .migrated-ring {
+      animation: pulseRing 1.8s infinite;
+      transform-origin: center;
+    }
+    @keyframes pulseRing {
+      0%, 100% { opacity: 1; stroke-width: 3.5; }
+      50% { opacity: 0.45; stroke-width: 5.5; }
+    }
+    .clique-ring {
+      animation: pulseDanger 1.2s infinite;
+    }
+    @keyframes pulseDanger {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    /* Legend Footer inside Diagram Panel */
+    .diagram-legend {
+      padding: 10px 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.65);
+      font-size: 12px;
+    }
+    .legend-items {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+    .legend-swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      display: inline-block;
+    }
+
+    /* Swimlane View (Workers as Containers) */
+    .swimlanes {
+      display: none;
+      padding: 16px;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      background: #0b1222;
+    }
+    .swimlanes.visible { display: grid; }
+    .lane {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top-width: 4px;
+      border-radius: 10px;
+      padding: 10px;
+      min-height: 280px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .lane.offline {
+      background: rgba(127, 29, 29, 0.18);
+      border-color: rgba(239, 68, 68, 0.5);
+    }
+    .lane-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .lane-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      cursor: pointer;
+    }
+    .lane-card.migrated {
+      border-color: var(--gold);
+      background: rgba(251, 191, 36, 0.12);
+    }
+    .lane-card-name { font-size: 13px; font-weight: 700; }
+    .lane-card-role { font-size: 11px; color: var(--muted); }
+    .lane-card-move {
+      margin-top: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--gold);
+    }
+
+    /* Bottom Two-Column Details: Inspector + Trace + Audit Table */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .inspector-empty {
+      color: var(--muted);
+      font-size: 12.5px;
+      padding: 6px 0;
+    }
+    .inspector-box {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 12.5px;
+    }
+    .inspector-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .constraint-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .constraint-item {
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    /* Step-by-Step CSP Trace */
+    .trace-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .trace-step-card {
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 12.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .trace-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .trace-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+    }
+    .trace-tag.delta1 {
+      background: rgba(251, 191, 36, 0.18);
+      color: #fde68a;
+    }
+    .trace-tag.delta0 {
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+    }
+    .trace-pruned {
+      font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+      font-size: 11.5px;
+      color: #cbd5e1;
+      background: rgba(0, 0, 0, 0.25);
+      padding: 8px 10px;
+      border-radius: 7px;
+      line-height: 1.5;
+    }
+
+    /* Audit Table */
+    table.audit-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    table.audit-table th {
+      text-align: left;
+      padding: 9px 12px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.5);
+    }
+    table.audit-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid rgba(40, 53, 72, 0.55);
+    }
+    table.audit-table tr.row-migrated {
+      background: rgba(251, 191, 36, 0.08);
+    }
+    .host-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .status-stable { color: #6ee7b7; font-weight: 700; font-size: 11.5px; }
+    .status-migrated { color: #fde68a; font-weight: 700; font-size: 11.5px; }
+
+    /* Tooltip */
+    #edgeTooltip {
+      position: fixed;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid #475569;
+      color: var(--text);
+      padding: 7px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      z-index: 100;
+      display: none;
+      max-width: 280px;
+    }
+
+    @media (max-width: 1160px) {
+      .workspace { grid-template-columns: 1fr; }
+      .csp-guide, .metrics-grid, .bottom-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .swimlanes.visible { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 680px) {
+      .csp-guide, .metrics-grid, .bottom-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon">CSP</div>
+        <div>
+          <h1>Dynamic CSP Microservice Scheduler</h1>
+          <p>Interactive Minimal Perturbation Fault Simulator &bull; AC-3 (MAC) + MRV + Branch-and-Bound</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span class="engine-pill" id="engineBadge">
+          <span class="engine-dot"></span>
+          <span id="engineText">Connecting to Solver...</span>
+        </span>
+        <button class="btn btn-success-soft" id="btnAdopt" title="Make the current recovered schedule your new baseline">
+          Adopt New Schedule
+        </button>
+        <button class="btn" id="btnReset">Reset Baseline</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Crystal-Clear CSP Concept Key -->
+    <section class="csp-guide" aria-label="CSP Formalization Key">
+      <div class="guide-card">
+        <div class="guide-badge" style="background: rgba(56,189,248,0.16); color: #38bdf8;">V</div>
+        <div>
+          <h3>Variables = 10 Services (Circles)</h3>
+          <p>Each circular node on the graph is a microservice that must be placed on one worker.</p>
+        </div>
+      </div>
+      <div class="guide-card">
+        <div class="guide-badge" style="background: rgba(16,185,129,0.16); color: #34d399;">D</div>
+        <div>
+          <h3>Domains = 5 Workers (Colors A–E)</h3>
+          <p>A node's <strong>fill color &amp; letter</strong> show which physical worker currently hosts that service.</p>
+        </div>
+      </div>
+      <div class="guide-card">
+        <div class="guide-badge" style="background: rgba(168,85,247,0.16); color: #c084fc;">E</div>
+        <div>
+          <h3>Constraints = 21 Rules (Edges)</h3>
+          <p>Connected services have an anti-affinity rule: they <strong>cannot share the same color/worker</strong>.</p>
+        </div>
+      </div>
+      <div class="guide-card">
+        <div class="guide-badge" style="background: rgba(251,191,36,0.16); color: #fbbf24;">&Delta;</div>
+        <div>
+          <h3>Objective = Minimal Changes (MPP)</h3>
+          <p>When you fail a worker, Branch-and-Bound reassigns services while changing <strong>as few colors as possible</strong>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quick Preset Scenarios -->
+    <section class="preset-bar">
+      <div class="preset-group">
+        <span class="preset-label">Quick Scenarios:</span>
+        <button class="btn btn-danger-soft" id="presetWorkerB">Crash Worker-B (3/10 vs 7/10)</button>
+        <button class="btn" id="presetServicePayP">Fail Service Pay-P Only (1/10)</button>
+        <button class="btn btn-danger-soft" id="presetDoubleOutage">2-Host Outage: B + E (K4 Ethics Audit)</button>
+        <button class="btn" id="presetHealthy">Healthy Baseline (0 Faults)</button>
+      </div>
+      <div class="preset-group">
+        <span class="preset-label">Algorithm View:</span>
+        <button class="btn btn-active" id="modeMpp">MPP Minimal Churn</button>
+        <button class="btn" id="modeNaive">Compare: Naive CSP</button>
+      </div>
+    </section>
+
+    <div class="workspace">
+      <!-- LEFT SIDEBAR: Clickable Worker & Service Fault Triggers -->
+      <aside class="sidebar">
+        <!-- Worker Outage Panel -->
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>1. Click a Worker to Fail</h2>
+              <small>Takes the entire physical worker offline &amp; auto-reassigns its services</small>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="worker-list" id="workerList"></div>
+          </div>
+        </div>
+
+        <!-- Service-Level Fault Panel -->
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>2. Or Fail One Service's Worker</h2>
+              <small>Evicts current worker ONLY for clicked service(s)</small>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="service-grid" id="serviceGrid"></div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- RIGHT MAIN COLUMN -->
+      <section class="main-col">
+        <!-- Live Metrics -->
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <div class="metric-label">Workloads Migrated</div>
+            <div class="metric-value" id="metricChurn" style="color: var(--gold);">0 / 10</div>
+            <div class="metric-sub" id="metricNaiveSub">Baseline steady state</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Churn Saved vs Naive</div>
+            <div class="metric-value" id="metricSaved" style="color: var(--success);">—</div>
+            <div class="metric-sub" id="metricSavedSub">Minimal perturbation efficiency</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Anti-Affinity Conflicts</div>
+            <div class="metric-value" id="metricConflicts" style="color: #38bdf8;">0 / 21</div>
+            <div class="metric-sub" id="metricHostsSub">5 / 5 workers healthy</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">CSP Search Speed</div>
+            <div class="metric-value" id="metricSteps">11 steps</div>
+            <div class="metric-sub" id="metricLatency">AC-3 + MRV + B&amp;B</div>
+          </div>
+        </div>
+
+        <!-- Ethics Guideline 1 Infeasible Audit Banner -->
+        <div class="audit-banner" id="auditBanner">
+          <h3>Ethics Guideline 1 Audit: Schedule Mathematically Infeasible</h3>
+          <p id="auditReason"></p>
+          <div class="audit-code" id="auditSubgraph"></div>
+        </div>
+
+        <!-- Interactive Diagram Panel -->
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 id="diagramTitle">CSP Constraint Topology Diagram</h2>
+              <small id="diagramSubtitle">Hover any service to inspect its anti-affinity rules &bull; Click any service node to fail its current worker</small>
+            </div>
+            <div class="preset-group">
+              <button class="btn btn-active" id="viewGraphBtn">CSP Graph View</button>
+              <button class="btn" id="viewLaneBtn">Worker Swimlanes</button>
+            </div>
+          </div>
+
+          <div class="diagram-toolbar" id="filterToolbar">
+            <div class="filter-pills">
+              <span class="preset-label" style="margin-right: 2px;">Constraints:</span>
+              <button class="pill active" data-cat="all">All (21)</button>
+              <button class="pill" data-cat="ha">
+                <span class="line-swatch" style="border-color: var(--c-ha);"></span>
+                HA Isolation (3)
+              </button>
+              <button class="pill" data-cat="security">
+                <span class="line-swatch" style="border-color: var(--c-security);"></span>
+                Security K4 (4)
+              </button>
+              <button class="pill" data-cat="contention">
+                <span class="line-swatch" style="border-color: var(--c-contention); border-top-style: dashed;"></span>
+                I/O &amp; CPU Contention (9)
+              </button>
+              <button class="pill" data-cat="boundary">
+                <span class="line-swatch" style="border-color: var(--c-boundary); border-top-style: dotted;"></span>
+                Data &amp; Thread Boundary (5)
+              </button>
+            </div>
+            <label style="font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
+              <input type="checkbox" id="toggleK4" checked />
+              Show K4 Security Clique Zone
+            </label>
+          </div>
+
+          <!-- Graph View -->
+          <div class="diagram-wrap" id="graphViewWrap">
+            <svg id="cspSvg" viewBox="0 0 920 535" role="img" aria-label="CSP Microservice Constraint Graph"></svg>
+          </div>
+
+          <!-- Swimlane View -->
+          <div class="swimlanes" id="swimlaneView"></div>
+
+          <!-- Color & Symbol Legend -->
+          <div class="diagram-legend">
+            <div class="legend-items" id="workerLegend"></div>
+            <div class="legend-items">
+              <span class="legend-item">
+                <span class="legend-swatch" style="background: transparent; border: 2.5px solid var(--gold); border-radius: 50%;"></span>
+                Gold Ring = Migrated Service
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Inspector & Step-by-Step CSP Walkthrough -->
+        <div class="bottom-grid">
+          <!-- Constraint Inspector -->
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Service Constraint Inspector</h2>
+                <small>Hover or select a service to see why it got its worker</small>
+              </div>
+            </div>
+            <div class="panel-body" id="inspectorBody">
+              <div class="inspector-empty">
+                Hover over any service node in the graph to view its surviving domain, assigned worker, and every anti-affinity constraint (`Host(u) &ne; Host(v)`).
+              </div>
+            </div>
+          </div>
+
+          <!-- Step-by-Step CSP Trace -->
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>CSP Algorithm Step Walkthrough</h2>
+                <small>Replay MRV variable selection, stability-first value order &amp; AC-3 pruning</small>
+              </div>
+              <div class="trace-controls">
+                <button class="btn" id="tracePrev" style="padding: 4px 9px;">&larr;</button>
+                <button class="btn" id="tracePlay" style="padding: 4px 10px;">Play</button>
+                <button class="btn" id="traceNext" style="padding: 4px 9px;">&rarr;</button>
+                <button class="btn" id="traceAll" style="padding: 4px 9px;">Final</button>
+              </div>
+            </div>
+            <div class="panel-body" id="traceBody">
+              <div class="inspector-empty">Trigger any fault or click Play to step through the CSP search decisions.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Full Reassignment Audit Table -->
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Live Reassignment Audit Table</h2>
+              <small>Every service's baseline worker, reassigned worker, surviving domain, and migration status</small>
+            </div>
+          </div>
+          <div style="overflow-x: auto;">
+            <table class="audit-table">
+              <thead>
+                <tr>
+                  <th>Service (Variable)</th>
+                  <th>Role / Tier</th>
+                  <th>Baseline Worker</th>
+                  <th>New Assigned Worker</th>
+                  <th>Allowed Domain</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="auditTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="edgeTooltip"></div>
+
+  <script>
+    // =========================================================================
+    // 1. Visual Constants & Clean Non-Overlapping Graph Layout (5 crossings)
+    // =========================================================================
+    const WORKER_COLORS = {
+      "Worker-A": { hex: "#10b981", letter: "A", name: "Emerald" },
+      "Worker-B": { hex: "#ef4444", letter: "B", name: "Coral Red" },
+      "Worker-C": { hex: "#3b82f6", letter: "C", name: "Ocean Blue" },
+      "Worker-D": { hex: "#f59e0b", letter: "D", name: "Amber" },
+      "Worker-E": { hex: "#8b5cf6", letter: "E", name: "Violet" }
+    };
+
+    const CATEGORY_STYLE = {
+      ha:         { color: "#f43f5e", dash: "",      width: 2.6, label: "HA Isolation" },
+      security:   { color: "#a855f7", dash: "",      width: 2.3, label: "Security Zone (K4)" },
+      contention: { color: "#06b6d4", dash: "7,5",   width: 2.0, label: "I/O & CPU Contention" },
+      boundary:   { color: "#94a3b8", dash: "2.5,5", width: 2.0, label: "Data & Thread Boundary" }
+    };
+
+    const NODE_POS = {
+      "Inven":  { x: 92,  y: 118 },
+      "Order":  { x: 92,  y: 418 },
+      "Batch":  { x: 242, y: 222 },
+      "DB-P":   { x: 445, y: 88  },
+      "DB-R":   { x: 432, y: 268 },
+      "Telem":  { x: 292, y: 462 },
+      "Pay-P":  { x: 655, y: 168 },
+      "Pay-R":  { x: 655, y: 328 },
+      "Auth-P": { x: 832, y: 88  },
+      "Auth-R": { x: 832, y: 462 }
+    };
+
+    // Embedded fallback config (used only if index.html is opened directly via file://)
+    const FALLBACK_CONFIG = {
+      hosts: ["Worker-A", "Worker-B", "Worker-C", "Worker-D", "Worker-E"],
+      services: ["Auth-P", "Auth-R", "Pay-P", "Pay-R", "Order", "Inven", "Telem", "Batch", "DB-P", "DB-R"],
+      service_metadata: {
+        "Auth-P": { full_name: "Auth Primary", tier: "Security Core" },
+        "Auth-R": { full_name: "Auth Replica", tier: "Security Core" },
+        "Pay-P":  { full_name: "Payment Primary", tier: "Security Core" },
+        "Pay-R":  { full_name: "Payment Replica", tier: "Security Core" },
+        "Order":  { full_name: "Order Engine", tier: "Commerce" },
+        "Inven":  { full_name: "Inventory Manager", tier: "Commerce" },
+        "Telem":  { full_name: "Telemetry Ingest", tier: "Observability" },
+        "Batch":  { full_name: "Batch Worker", tier: "Background" },
+        "DB-P":   { full_name: "DB Proxy Primary", tier: "Data Layer" },
+        "DB-R":   { full_name: "DB Proxy Replica", tier: "Data Layer" }
+      },
+      constraints: [
+        ["Auth-P", "Auth-R"], ["Pay-P", "Pay-R"], ["DB-P", "DB-R"],
+        ["Pay-P", "Telem"], ["Pay-R", "Telem"], ["DB-P", "Batch"],
+        ["DB-R", "Batch"], ["Auth-P", "Pay-P"], ["Auth-P", "Pay-R"],
+        ["Auth-R", "Pay-P"], ["Auth-R", "Pay-R"], ["Order", "Telem"],
+        ["Order", "Batch"], ["Inven", "Batch"], ["DB-P", "Telem"],
+        ["DB-R", "Telem"], ["Auth-P", "DB-P"], ["Auth-R", "DB-R"],
+        ["Order", "Inven"], ["Pay-P", "DB-P"], ["Pay-R", "DB-R"]
+      ],
+      constraint_metadata: [
+        { u: "Auth-P", v: "Auth-R", category: "ha", reason: "HA Isolation (Auth Primary vs. Replica)" },
+        { u: "Pay-P",  v: "Pay-R",  category: "ha", reason: "HA Isolation (Payment Primary vs. Replica)" },
+        { u: "DB-P",   v: "DB-R",   category: "ha", reason: "HA Isolation (DB Proxy Primary vs. Replica)" },
+        { u: "Pay-P",  v: "Telem",  category: "contention", reason: "I/O Contention (Payment Primary vs. Telemetry)" },
+        { u: "Pay-R",  v: "Telem",  category: "contention", reason: "I/O Contention (Payment Replica vs. Telemetry)" },
+        { u: "DB-P",   v: "Batch",  category: "contention", reason: "CPU Contention (DB Primary vs. Batch Worker)" },
+        { u: "DB-R",   v: "Batch",  category: "contention", reason: "CPU Contention (DB Replica vs. Batch Worker)" },
+        { u: "Auth-P", v: "Pay-P",  category: "security", reason: "Security Zone (Auth Primary vs. Payment Primary)" },
+        { u: "Auth-P", v: "Pay-R",  category: "security", reason: "Security Zone (Auth Primary vs. Payment Replica)" },
+        { u: "Auth-R", v: "Pay-P",  category: "security", reason: "Security Zone (Auth Replica vs. Payment Primary)" },
+        { u: "Auth-R", v: "Pay-R",  category: "security", reason: "Security Zone (Auth Replica vs. Payment Replica)" },
+        { u: "Order",  v: "Telem",  category: "contention", reason: "Buffer Isolation (Order Engine vs. Telemetry)" },
+        { u: "Order",  v: "Batch",  category: "contention", reason: "Throughput Isolation (Order Engine vs. Batch)" },
+        { u: "Inven",  v: "Batch",  category: "contention", reason: "Lock Contention (Inventory vs. Batch Worker)" },
+        { u: "DB-P",   v: "Telem",  category: "contention", reason: "Socket Churn (DB Primary vs. Telemetry)" },
+        { u: "DB-R",   v: "Telem",  category: "contention", reason: "Socket Churn (DB Replica vs. Telemetry)" },
+        { u: "Auth-P", v: "DB-P",   category: "boundary", reason: "Credential Boundary (Auth Primary vs. DB Primary)" },
+        { u: "Auth-R", v: "DB-R",   category: "boundary", reason: "Credential Boundary (Auth Replica vs. DB Replica)" },
+        { u: "Order",  v: "Inven",  category: "boundary", reason: "Thread Isolation (Order Engine vs. Inventory)" },
+        { u: "Pay-P",  v: "DB-P",   category: "boundary", reason: "Direct Query Separation (Payment Primary vs. DB Primary)" },
+        { u: "Pay-R",  v: "DB-R",   category: "boundary", reason: "Direct Query Separation (Payment Replica vs. DB Replica)" }
+      ],
+      max_clique: ["Auth-P", "Auth-R", "Pay-P", "Pay-R"]
+    };
+
+    // =========================================================================
+    // 2. Exact JS Fallback Solver (mirrors engine/solver.py if opened via file://)
+    // =========================================================================
+    class LocalCSPSolver {
+      constructor(services, constraints) {
+        this.variables = [...services];
+        this.neighbors = {};
+        for (const v of this.variables) this.neighbors[v] = new Set();
+        for (const [u, v] of constraints) {
+          this.neighbors[u].add(v);
+          this.neighbors[v].add(u);
+        }
+      }
+      ac3(domains, queue = null) {
+        if (this.variables.some(v => domains[v].length === 0)) return false;
+        const q = queue ? [...queue] : [];
+        if (!queue) {
+          for (const xi of this.variables) {
+            for (const xj of this.neighbors[xi]) q.push([xi, xj]);
+          }
+        }
+        let head = 0;
+        while (head < q.length) {
+          const [xi, xj] = q[head++];
+          let revised = false;
+          const kept = [];
+          for (const x of domains[xi]) {
+            if (domains[xj].some(y => y !== x)) kept.push(x);
+            else revised = true;
+          }
+          if (revised) {
+            domains[xi] = kept;
+            if (kept.length === 0) return false;
+            for (const xk of this.neighbors[xi]) {
+              if (xk !== xj) q.push([xk, xi]);
+            }
+          }
+        }
+        return true;
+      }
+      solveWithTrace(baseline, currentDomains, recordTrace = true) {
+        this.bestSolution = null;
+        this.bestTrace = [];
+        this.minPerturbation = Infinity;
+        this.expansions = 0;
+        this.pruned = 0;
+        const hasBaseline = baseline && Object.keys(baseline).length > 0;
+        const working = {};
+        for (const v of this.variables) working[v] = [...currentDomains[v]];
+        if (!this.ac3(working)) {
+          return { solution: null, cost: -1, expansions: 0, pruned_branches: 0, trace: [] };
+        }
+        this._bb({}, working, baseline || {}, 0, hasBaseline, recordTrace ? [] : null);
+        if (!this.bestSolution) {
+          return { solution: null, cost: -1, expansions: this.expansions, pruned_branches: this.pruned, trace: [] };
+        }
+        return {
+          solution: this.bestSolution,
+          cost: this.minPerturbation,
+          expansions: this.expansions,
+          pruned_branches: this.pruned,
+          trace: this.bestTrace
+        };
+      }
+      _bb(assignment, domains, baseline, cost, hasBaseline, trace) {
+        this.expansions++;
+        const unassigned = this.variables.filter(v => !(v in assignment));
+        const lb = hasBaseline
+          ? unassigned.reduce((acc, v) => acc + (v in baseline && !domains[v].includes(baseline[v]) ? 1 : 0), 0)
+          : 0;
+        if (cost + lb >= this.minPerturbation) { this.pruned++; return; }
+        if (unassigned.length === 0) {
+          this.bestSolution = { ...assignment };
+          this.minPerturbation = cost;
+          if (trace) this.bestTrace = trace.map(s => ({ ...s }));
+          return;
+        }
+        let chosen = unassigned[0];
+        for (const v of unassigned) {
+          if (
+            domains[v].length < domains[chosen].length ||
+            (domains[v].length === domains[chosen].length && this.neighbors[v].size > this.neighbors[chosen].size)
+          ) chosen = v;
+        }
+        const prior = baseline[chosen];
+        const ordered = [...domains[chosen]].sort((a, b) => {
+          const ka = hasBaseline && a === prior ? 0 : 1;
+          const kb = hasBaseline && b === prior ? 0 : 1;
+          return ka - kb;
+        });
+        for (const val of ordered) {
+          let ok = true;
+          for (const nbr of this.neighbors[chosen]) {
+            if (nbr in assignment && assignment[nbr] === val) { ok = false; break; }
+          }
+          if (!ok) continue;
+          const delta = !hasBaseline || prior === undefined || val === prior ? 0 : 1;
+          const newCost = cost + delta;
+          if (newCost >= this.minPerturbation) { this.pruned++; continue; }
+          const nd = {};
+          for (const v of this.variables) nd[v] = [...domains[v]];
+          nd[chosen] = [val];
+          const q = [];
+          for (const nbr of this.neighbors[chosen]) {
+            if (!(nbr in assignment)) q.push([nbr, chosen]);
+          }
+          if (this.ac3(nd, q)) {
+            assignment[chosen] = val;
+            if (trace) {
+              const prunedMap = {};
+              for (const nbr of [...this.neighbors[chosen]].sort()) {
+                if (!(nbr in assignment)) {
+                  const removed = domains[nbr].filter(h => !nd[nbr].includes(h));
+                  if (removed.length > 0) prunedMap[nbr] = removed;
+                }
+              }
+              trace.push({
+                step: Object.keys(assignment).length,
+                variable: chosen,
+                domain_before: [...domains[chosen]],
+                degree: this.neighbors[chosen].size,
+                baseline_host: prior || null,
+                assigned_host: val,
+                delta,
+                cumulative_cost: newCost,
+                ac3_pruned: prunedMap,
+                partial_assignment: { ...assignment }
+              });
+            }
+            this._bb(assignment, nd, baseline, newCost, hasBaseline, trace);
+            if (trace) trace.pop();
+            delete assignment[chosen];
+            if (!hasBaseline && this.bestSolution) return;
+          } else {
+            this.pruned++;
+          }
+        }
+      }
+      simulateLocal(hosts, failedHosts, failedServices, baseline) {
+        const fh = new Set(failedHosts);
+        const fs = new Set(failedServices);
+        const surviving = {};
+        for (const svc of this.variables) {
+          let allowed = hosts.filter(h => !fh.has(h));
+          if (fs.has(svc)) allowed = allowed.filter(h => h !== baseline[svc]);
+          surviving[svc] = allowed;
+        }
+        const t0 = performance.now();
+        const mpp = this.solveWithTrace(baseline, surviving, true);
+        const mppMs = performance.now() - t0;
+        if (!mpp.solution) {
+          const avail = [...new Set(Object.values(surviving).flat())].sort();
+          const empty = this.variables.filter(v => surviving[v].length === 0);
+          const clique = FALLBACK_CONFIG.max_clique;
+          const reason = empty.length > 0
+            ? `Direct domain wipeout: services [${empty.join(", ")}] have zero available hosts.`
+            : `Capacity below graph clique bound: ${clique.length}-clique [${clique.join(", ")}] requires at least ${clique.length} distinct hosts, but only ${avail.length} host(s) remain ([${avail.join(", ")}]).`;
+          return {
+            feasible: false,
+            baseline,
+            failed_hosts: [...fh].sort(),
+            failed_services: [...fs].sort(),
+            surviving_domains: surviving,
+            mpp_solution: null,
+            mpp_churn: -1,
+            mpp_steps: mpp.expansions,
+            mpp_pruned: mpp.pruned_branches,
+            mpp_latency_ms: Number(mppMs.toFixed(4)),
+            mpp_trace: [],
+            naive_solution: null,
+            naive_churn: -1,
+            naive_steps: 0,
+            naive_latency_ms: 0,
+            churn_reduction_pct: 0,
+            migrated_services: [],
+            audit: {
+              feasible: false,
+              available_hosts: avail,
+              empty_domain_services: empty,
+              blocking_clique: clique,
+              conflict_subgraph: empty.length > 0 ? empty : clique,
+              reason
+            }
+          };
+        }
+        const t1 = performance.now();
+        const naive = this.solveWithTrace({}, surviving, false);
+        const naiveMs = performance.now() - t1;
+        const naiveChurn = this.variables.filter(s => naive.solution[s] !== baseline[s]).length;
+        const reduction = naiveChurn > 0 ? ((naiveChurn - mpp.cost) / naiveChurn) * 100 : 0;
+        return {
+          feasible: true,
+          baseline,
+          failed_hosts: [...fh].sort(),
+          failed_services: [...fs].sort(),
+          surviving_domains: surviving,
+          mpp_solution: mpp.solution,
+          mpp_churn: mpp.cost,
+          mpp_steps: mpp.expansions,
+          mpp_pruned: mpp.pruned_branches,
+          mpp_latency_ms: Number(mppMs.toFixed(4)),
+          mpp_trace: mpp.trace,
+          naive_solution: naive.solution,
+          naive_churn: naiveChurn,
+          naive_steps: naive.expansions,
+          naive_latency_ms: Number(naiveMs.toFixed(4)),
+          churn_reduction_pct: Number(reduction.toFixed(1)),
+          migrated_services: this.variables.filter(s => mpp.solution[s] !== baseline[s]).sort(),
+          conflict_count: 0,
+          audit: null
+        };
+      }
+    }
+
+    // =========================================================================
+    // 3. Application State
+    // =========================================================================
+    const state = {
+      useBackend: false,
+      localSolver: null,
+      hosts: [],
+      services: [],
+      serviceMeta: {},
+      constraints: [],
+      constraintMeta: [],
+      maxClique: [],
+
+      initialBaseline: {},
+      activeBaseline: {},
+      failedHosts: new Set(),
+      failedServices: new Set(),
+      simResult: null,
+
+      algorithmView: "mpp",      // "mpp" | "naive"
+      diagramView: "graph",      // "graph" | "lanes"
+      categoryFilter: "all",     // "all" | "ha" | "security" | "contention" | "boundary"
+      showK4Zone: true,
+      hoveredService: null,
+      selectedService: null,
+
+      traceIndex: -1,            // -1 means show final full result; 0..N-1 shows partial step
+      playTimer: null
+    };
+
+    // =========================================================================
+    // 4. Bootstrap & API Layer
+    // =========================================================================
+    async function init() {
+      try {
+        const res = await fetch("/api/config", { cache: "no-store" });
+        if (!res.ok) throw new Error("API unavailable");
+        const data = await res.json();
+        state.useBackend = true;
+        loadConfigPayload(data);
+        document.getElementById("engineText").textContent = "Live Python Backend (AC-3 + B&B)";
+      } catch {
+        state.useBackend = false;
+        state.localSolver = new LocalCSPSolver(FALLBACK_CONFIG.services, FALLBACK_CONFIG.constraints);
+        const initDomains = {};
+        for (const s of FALLBACK_CONFIG.services) initDomains[s] = [...FALLBACK_CONFIG.hosts];
+        const baseRes = state.localSolver.solveWithTrace({}, initDomains, true);
+        loadConfigPayload({
+          ...FALLBACK_CONFIG,
+          baseline: baseRes.solution,
+          baseline_steps: baseRes.expansions,
+          baseline_trace: baseRes.trace
+        });
+        document.getElementById("engineText").textContent = "Standalone Browser CSP Engine";
+      }
+
+      bindControls();
+      await runSimulation();
+    }
+
+    function loadConfigPayload(data) {
+      state.hosts = data.hosts;
+      state.services = data.services;
+      state.serviceMeta = data.service_metadata || {};
+      state.constraints = data.constraints;
+      state.constraintMeta = data.constraint_metadata || [];
+      state.maxClique = data.max_clique || ["Auth-P", "Auth-R", "Pay-P", "Pay-R"];
+      state.initialBaseline = { ...data.baseline };
+      state.activeBaseline = { ...data.baseline };
+    }
+
+    async function runSimulation() {
+      stopPlayback();
+      state.traceIndex = -1;
+
+      const failedHosts = [...state.failedHosts];
+      const failedServices = [...state.failedServices];
+
+      if (state.useBackend) {
+        const res = await fetch("/api/simulate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            baseline: state.activeBaseline,
+            failed_hosts: failedHosts,
+            failed_services: failedServices
+          })
+        });
+        state.simResult = await res.json();
+      } else {
+        state.simResult = state.localSolver.simulateLocal(
+          state.hosts,
+          failedHosts,
+          failedServices,
+          state.activeBaseline
+        );
+      }
+
+      renderAll();
+    }
+
+    // =========================================================================
+    // 5. Render Functions
+    // =========================================================================
+    function getDisplayedPlacement() {
+      const r = state.simResult;
+      if (!r || !r.feasible) return state.activeBaseline;
+
+      if (state.traceIndex >= 0 && r.mpp_trace && r.mpp_trace[state.traceIndex]) {
+        return r.mpp_trace[state.traceIndex].partial_assignment;
+      }
+      return state.algorithmView === "naive" ? r.naive_solution : r.mpp_solution;
+    }
+
+    function renderAll() {
+      renderWorkerControls();
+      renderServiceControls();
+      renderMetrics();
+      renderAuditBanner();
+      renderLegend();
+      renderGraph();
+      renderSwimlanes();
+      renderInspector();
+      renderTracePanel();
+      renderAuditTable();
+      updateToolbarState();
+    }
+
+    function renderWorkerControls() {
+      const container = document.getElementById("workerList");
+      const r = state.simResult;
+      const placement = r && r.feasible
+        ? (state.algorithmView === "naive" ? r.naive_solution : r.mpp_solution)
+        : state.activeBaseline;
+      const migratedSet = new Set(r && r.feasible ? r.migrated_services : []);
+
+      container.innerHTML = "";
+      for (const host of state.hosts) {
+        const info = WORKER_COLORS[host] || { hex: "#64748b", letter: "?" };
+        const isFailed = state.failedHosts.has(host);
+        const hosted = [...state.services].sort().filter(s => placement[s] === host);
+
+        const card = document.createElement("div");
+        card.className = `worker-card${isFailed ? " failed" : ""}`;
+        card.style.borderLeftColor = info.hex;
+
+        const statusTag = isFailed
+          ? `<span class="worker-status-tag tag-offline">OFFLINE</span>`
+          : hosted.length > 0
+            ? `<span class="worker-status-tag tag-online">${hosted.length} running</span>`
+            : `<span class="worker-status-tag tag-idle">standby</span>`;
+
+        const chips = hosted.length > 0
+          ? hosted.map(s => {
+              const isMoved = migratedSet.has(s) && state.algorithmView === "mpp";
+              return `<span class="svc-chip${isMoved ? " migrated" : ""}" data-svc="${s}" title="Click to inspect ${s}">${s}</span>`;
+            }).join("")
+          : `<span style="font-size:11px; color:var(--muted);">${isFailed ? "Evicted — services reassigned" : "Ready for failover capacity"}</span>`;
+
+        card.innerHTML = `
+          <div class="worker-top">
+            <div class="worker-title">
+              <span class="worker-letter" style="background:${info.hex};">${info.letter}</span>
+              <span>${host}</span>
+            </div>
+            ${statusTag}
+          </div>
+          <div class="worker-services">${chips}</div>
+          <button class="btn worker-btn ${isFailed ? "btn-success-soft" : "btn-danger-soft"}" data-host="${host}">
+            ${isFailed ? `Restore ${host}` : `Fail ${host}`}
+          </button>
+        `;
+
+        card.querySelector("button[data-host]").addEventListener("click", () => {
+          if (state.failedHosts.has(host)) state.failedHosts.delete(host);
+          else state.failedHosts.add(host);
+          runSimulation();
+        });
+
+        card.querySelectorAll(".svc-chip").forEach(chip => {
+          chip.addEventListener("click", () => {
+            state.selectedService = chip.dataset.svc;
+            renderGraph();
+            renderInspector();
+          });
+        });
+
+        container.appendChild(card);
+      }
+    }
+
+    function renderServiceControls() {
+      const grid = document.getElementById("serviceGrid");
+      const r = state.simResult;
+      const placement = r && r.feasible ? r.mpp_solution : state.activeBaseline;
+
+      grid.innerHTML = "";
+      for (const svc of [...state.services].sort()) {
+        const isFaulted = state.failedServices.has(svc);
+        const curHost = placement[svc];
+        const baseHost = state.activeBaseline[svc];
+        const color = (WORKER_COLORS[curHost] || { hex: "#64748b" }).hex;
+
+        const btn = document.createElement("button");
+        btn.className = `svc-fault-btn${isFaulted ? " faulted" : ""}`;
+        btn.title = isFaulted
+          ? `Restore ${baseHost} for ${svc}`
+          : `Fail ${baseHost} for ${svc} only (other services on ${baseHost} stay untouched)`;
+        btn.innerHTML = `
+          <div class="svc-fault-top">
+            <span>${svc}</span>
+            <span class="mini-dot" style="background:${color};"></span>
+          </div>
+          <div class="svc-fault-sub">
+            ${isFaulted ? `Evicted ${baseHost} &rarr; ${curHost || "?"}` : `On ${baseHost}`}
+          </div>
+        `;
+        btn.addEventListener("click", () => {
+          if (state.failedServices.has(svc)) state.failedServices.delete(svc);
+          else state.failedServices.add(svc);
+          runSimulation();
+        });
+        grid.appendChild(btn);
+      }
+    }
+
+    function renderMetrics() {
+      const r = state.simResult;
+      if (!r) return;
+
+      const total = state.services.length;
+      const healthyCount = state.hosts.length - state.failedHosts.size;
+      const hasFault = state.failedHosts.size > 0 || state.failedServices.size > 0;
+
+      if (!r.feasible) {
+        document.getElementById("metricChurn").textContent = "INFEASIBLE";
+        document.getElementById("metricChurn").style.color = "var(--danger)";
+        document.getElementById("metricNaiveSub").textContent = "No valid worker coloring exists";
+        document.getElementById("metricSaved").textContent = "Audit";
+        document.getElementById("metricSaved").style.color = "var(--danger)";
+        document.getElementById("metricSavedSub").textContent = "Ethics Guideline 1 triggered";
+        document.getElementById("metricConflicts").textContent = "K4 Blocked";
+        document.getElementById("metricConflicts").style.color = "var(--danger)";
+        document.getElementById("metricHostsSub").textContent = `${healthyCount} / ${state.hosts.length} workers healthy (needs >= 4)`;
+        document.getElementById("metricSteps").textContent = `${r.mpp_steps} steps`;
+        document.getElementById("metricLatency").textContent = `Detected in ${r.mpp_latency_ms} ms`;
+        return;
+      }
+
+      const showingNaive = state.algorithmView === "naive";
+      const activeChurn = showingNaive ? r.naive_churn : r.mpp_churn;
+      const activeSteps = showingNaive ? r.naive_steps : r.mpp_steps;
+      const activeMs = showingNaive ? r.naive_latency_ms : r.mpp_latency_ms;
+
+      document.getElementById("metricChurn").textContent = `${activeChurn} / ${total}`;
+      document.getElementById("metricChurn").style.color = activeChurn === 0 ? "var(--success)" : (showingNaive ? "var(--danger)" : "var(--gold)");
+      document.getElementById("metricNaiveSub").textContent = hasFault
+        ? (showingNaive ? `MPP only needed ${r.mpp_churn} / ${total}` : `Naive CSP would disrupt ${r.naive_churn} / ${total}`)
+        : "No faults active (baseline)";
+
+      document.getElementById("metricSaved").textContent = hasFault && r.naive_churn > 0 ? `${r.churn_reduction_pct}%` : "—";
+      document.getElementById("metricSaved").style.color = "var(--success)";
+      document.getElementById("metricSavedSub").textContent = hasFault
+        ? `${r.naive_churn - r.mpp_churn} fewer migration(s) than Naive`
+        : "Click a worker to test recovery";
+
+      document.getElementById("metricConflicts").textContent = `0 / ${state.constraints.length}`;
+      document.getElementById("metricConflicts").style.color = "#38bdf8";
+      document.getElementById("metricHostsSub").textContent = `${healthyCount} / ${state.hosts.length} workers healthy`;
+
+      document.getElementById("metricSteps").textContent = `${activeSteps} steps`;
+      document.getElementById("metricLatency").textContent = `${activeMs} ms (${r.mpp_pruned} branches pruned)`;
+    }
+
+    function renderAuditBanner() {
+      const banner = document.getElementById("auditBanner");
+      const r = state.simResult;
+      if (r && !r.feasible && r.audit) {
+        banner.classList.add("visible");
+        document.getElementById("auditReason").textContent = r.audit.reason;
+        document.getElementById("auditSubgraph").textContent =
+          `Conflict Subgraph: [${r.audit.conflict_subgraph.join(", ")}]  |  Surviving Hosts: [${r.audit.available_hosts.join(", ")}]`;
+      } else {
+        banner.classList.remove("visible");
+      }
+    }
+
+    function renderLegend() {
+      const legend = document.getElementById("workerLegend");
+      legend.innerHTML = state.hosts.map(h => {
+        const info = WORKER_COLORS[h];
+        const failed = state.failedHosts.has(h);
+        return `
+          <span class="legend-item" style="${failed ? "text-decoration: line-through; color: #fca5a5;" : ""}">
+            <span class="legend-swatch" style="background:${info.hex}; opacity:${failed ? 0.45 : 1};"></span>
+            ${h} (${info.letter})${failed ? " — FAILED" : ""}
+          </span>
+        `;
+      }).join("");
+    }
+
+    function renderGraph() {
+      const svg = document.getElementById("cspSvg");
+      const r = state.simResult;
+      const placement = getDisplayedPlacement();
+      const focusSvc = state.hoveredService || state.selectedService;
+      const isTracing = state.traceIndex >= 0 && r && r.feasible;
+      const activeTraceStep = isTracing ? r.mpp_trace[state.traceIndex] : null;
+      const conflictSet = new Set(r && !r.feasible && r.audit ? r.audit.conflict_subgraph : []);
+
+      const parts = [];
+
+      // Subtle architectural tier labels so layout feels immediately intuitive
+      parts.push(`
+        <g opacity="0.55" font-size="11" font-weight="700" fill="#64748b" letter-spacing="0.08em">
+          <text x="92" y="28" text-anchor="middle">COMMERCE &amp; BATCH</text>
+          <text x="415" y="28" text-anchor="middle">DATA &amp; TELEMETRY</text>
+          <text x="742" y="28" text-anchor="middle">SECURITY CORE</text>
+        </g>
+      `);
+
+      // Optional K4 Security Clique shaded polygon
+      if (state.showK4Zone) {
+        const k4Warn = r && !r.feasible && conflictSet.size >= 4;
+        parts.push(`
+          <g>
+            <polygon
+              points="612,130 868,48 868,504 612,368"
+              fill="${k4Warn ? "rgba(239,68,68,0.14)" : "rgba(168,85,247,0.08)"}"
+              stroke="${k4Warn ? "#ef4444" : "rgba(168,85,247,0.45)"}"
+              stroke-width="${k4Warn ? 2.5 : 1.5}"
+              stroke-dasharray="6,4"
+              rx="16"
+            />
+            <text x="748" y="514" text-anchor="middle" font-size="11" font-weight="700"
+              fill="${k4Warn ? "#fca5a5" : "#c084fc"}">
+              K4 Security Clique (needs &ge; 4 distinct Workers)
+            </text>
+          </g>
+        `);
+      }
+
+      // Draw all 21 constraint edges
+      for (const edge of state.constraintMeta) {
+        const p1 = NODE_POS[edge.u];
+        const p2 = NODE_POS[edge.v];
+        if (!p1 || !p2) continue;
+
+        const style = CATEGORY_STYLE[edge.category] || CATEGORY_STYLE.boundary;
+        const matchesFilter = state.categoryFilter === "all" || state.categoryFilter === edge.category;
+        const touchesFocus = !focusSvc || edge.u === focusSvc || edge.v === focusSvc;
+        const inConflict = conflictSet.has(edge.u) && conflictSet.has(edge.v);
+
+        let opacity = matchesFilter ? 0.78 : 0.08;
+        let width = style.width;
+        let strokeColor = style.color;
+
+        if (focusSvc) {
+          opacity = touchesFocus && matchesFilter ? 1.0 : 0.09;
+          if (touchesFocus && matchesFilter) width = style.width + 1.3;
+        }
+        if (inConflict) {
+          strokeColor = "#ef4444";
+          opacity = 0.95;
+          width = 3.2;
+        }
+
+        // Slight curve for Pay-P <-> Telem so it clears DB-R generously
+        const isCurved = (edge.u === "Pay-P" && edge.v === "Telem") || (edge.u === "Telem" && edge.v === "Pay-P");
+        const midX = (p1.x + p2.x) / 2;
+        const midY = (p1.y + p2.y) / 2;
+        const dPath = isCurved
+          ? `M ${p1.x} ${p1.y} Q ${midX + 34} ${midY + 46} ${p2.x} ${p2.y}`
+          : `M ${p1.x} ${p1.y} L ${p2.x} ${p2.y}`;
+
+        parts.push(`
+          <path
+            class="edge-line"
+            d="${dPath}"
+            fill="none"
+            stroke="${strokeColor}"
+            stroke-width="${width}"
+            stroke-dasharray="${style.dash}"
+            opacity="${opacity}"
+            data-u="${edge.u}"
+            data-v="${edge.v}"
+            data-reason="${edge.reason}"
+            data-cat="${style.label}"
+          />
+        `);
+
+        // When focusing a specific service, label its direct constraint rules inline!
+        if (focusSvc && touchesFocus && matchesFilter) {
+          const lx = isCurved ? midX + 18 : midX;
+          const ly = isCurved ? midY + 22 : midY;
+          const shortTag = edge.reason.split(" (")[0];
+          parts.push(`
+            <g pointer-events="none">
+              <rect x="${lx - 52}" y="${ly - 10}" width="104" height="19" rx="5"
+                fill="rgba(15,23,42,0.92)" stroke="${strokeColor}" stroke-width="1" />
+              <text x="${lx}" y="${ly + 3}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#f1f5f9">
+                ${shortTag}
+              </text>
+            </g>
+          `);
+        }
+      }
+
+      // Draw all 10 service nodes (Variables colored by assigned Worker Domain)
+      for (const svc of state.services) {
+        const pos = NODE_POS[svc];
+        if (!pos) continue;
+
+        const assignedHost = placement[svc];
+        const baseHost = state.activeBaseline[svc];
+        const isAssigned = Boolean(assignedHost);
+        const hostInfo = isAssigned ? WORKER_COLORS[assignedHost] : { hex: "#334155", letter: "?" };
+        const isMigrated = r && r.feasible && isAssigned && assignedHost !== baseHost;
+        const isFaultedService = state.failedServices.has(svc);
+        const isCurrentTraceVar = activeTraceStep && activeTraceStep.variable === svc;
+        const isInConflict = conflictSet.has(svc);
+        const isFocusNeighbor =
+          !focusSvc ||
+          svc === focusSvc ||
+          state.constraints.some(([u, v]) => (u === focusSvc && v === svc) || (v === focusSvc && u === svc));
+
+        const nodeOpacity = focusSvc && !isFocusNeighbor ? 0.25 : 1.0;
+        const roleShort = (state.serviceMeta[svc]?.full_name || svc).replace(" Proxy ", " ").replace(" Manager", "");
+
+        let ringMarkup = "";
+        if (isInConflict) {
+          ringMarkup = `<circle class="clique-ring" cx="${pos.x}" cy="${pos.y}" r="41" fill="none" stroke="#ef4444" stroke-width="4" stroke-dasharray="6,3" />`;
+        } else if (isCurrentTraceVar) {
+          ringMarkup = `<circle class="migrated-ring" cx="${pos.x}" cy="${pos.y}" r="41" fill="none" stroke="#38bdf8" stroke-width="4" />`;
+        } else if (isMigrated) {
+          ringMarkup = `<circle class="migrated-ring" cx="${pos.x}" cy="${pos.y}" r="40" fill="none" stroke="#fbbf24" stroke-width="3.5" />`;
+        }
+
+        const topBadge = isMigrated
+          ? `<g transform="translate(${pos.x}, ${pos.y - 44})">
+               <rect x="-32" y="-10" width="64" height="17" rx="8" fill="#fbbf24" />
+               <text x="0" y="2" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0b1120">
+                 ${WORKER_COLORS[baseHost]?.letter || "?"} &rarr; ${hostInfo.letter}
+               </text>
+             </g>`
+          : isFaultedService
+            ? `<g transform="translate(${pos.x}, ${pos.y - 44})">
+                 <rect x="-26" y="-10" width="52" height="17" rx="8" fill="#ef4444" />
+                 <text x="0" y="2" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">FAULT</text>
+               </g>`
+            : "";
+
+        parts.push(`
+          <g class="node-group" data-svc="${svc}" opacity="${nodeOpacity}">
+            ${ringMarkup}
+            <circle class="node-circle" cx="${pos.x}" cy="${pos.y}" r="33"
+              fill="${hostInfo.hex}"
+              stroke="${svc === state.selectedService ? "#ffffff" : "#0f172a"}"
+              stroke-width="${svc === state.selectedService ? 3.5 : 2.5}"
+            />
+            <text x="${pos.x}" y="${pos.y - 4}" text-anchor="middle" font-size="12.5" font-weight="800" fill="#ffffff">
+              ${svc}
+            </text>
+            <text x="${pos.x}" y="${pos.y + 10}" text-anchor="middle" font-size="8.5" font-weight="600" fill="rgba(255,255,255,0.88)">
+              ${roleShort}
+            </text>
+            <g transform="translate(${pos.x}, ${pos.y + 27})">
+              <rect x="-32" y="-8" width="64" height="17" rx="8" fill="#0f172a" stroke="${hostInfo.hex}" stroke-width="1.5" />
+              <text x="0" y="3.5" text-anchor="middle" font-size="9.5" font-weight="800" fill="#f8fafc">
+                ${isAssigned ? assignedHost : "Unassigned"}
+              </text>
+            </g>
+            ${topBadge}
+          </g>
+        `);
+      }
+
+      svg.innerHTML = parts.join("");
+
+      // Attach hover/click listeners
+      svg.querySelectorAll(".node-group").forEach(g => {
+        const svc = g.dataset.svc;
+        g.addEventListener("mouseenter", () => {
+          state.hoveredService = svc;
+          renderGraph();
+          renderInspector();
+        });
+        g.addEventListener("mouseleave", () => {
+          state.hoveredService = null;
+          renderGraph();
+          renderInspector();
+        });
+        g.addEventListener("click", () => {
+          // Clicking a service node fails/restores its current worker!
+          state.selectedService = svc;
+          if (state.failedServices.has(svc)) state.failedServices.delete(svc);
+          else state.failedServices.add(svc);
+          runSimulation();
+        });
+      });
+
+      const tooltip = document.getElementById("edgeTooltip");
+      svg.querySelectorAll(".edge-line").forEach(el => {
+        el.addEventListener("mousemove", ev => {
+          tooltip.style.display = "block";
+          tooltip.style.left = `${ev.clientX + 14}px`;
+          tooltip.style.top = `${ev.clientY + 14}px`;
+          tooltip.innerHTML = `
+            <div style="font-weight:800; color:#38bdf8; margin-bottom:2px;">
+              ${el.dataset.u} &ne; ${el.dataset.v}
+            </div>
+            <div style="color:#e2e8f0;">${el.dataset.reason}</div>
+            <div style="color:#94a3b8; font-size:11px; margin-top:2px;">Category: ${el.dataset.cat}</div>
+          `;
+        });
+        el.addEventListener("mouseleave", () => {
+          tooltip.style.display = "none";
+        });
+      });
+    }
+
+    function renderSwimlanes() {
+      const wrap = document.getElementById("swimlaneView");
+      const r = state.simResult;
+      const placement = getDisplayedPlacement();
+
+      wrap.innerHTML = state.hosts.map(host => {
+        const info = WORKER_COLORS[host];
+        const offline = state.failedHosts.has(host);
+        const hosted = [...state.services].sort().filter(s => placement[s] === host);
+
+        const cards = hosted.length > 0
+          ? hosted.map(svc => {
+              const baseHost = state.activeBaseline[svc];
+              const moved = r && r.feasible && placement[svc] !== baseHost;
+              return `
+                <div class="lane-card${moved ? " migrated" : ""}" data-svc="${svc}">
+                  <div class="lane-card-name">${svc}</div>
+                  <div class="lane-card-role">${state.serviceMeta[svc]?.full_name || ""}</div>
+                  ${moved ? `<div class="lane-card-move">Moved from ${baseHost}</div>` : ""}
+                </div>
+              `;
+            }).join("")
+          : `<div style="font-size:12px; color:var(--muted); margin-top:10px;">
+               ${offline ? "Host Offline — all workloads evacuated" : "Standby capacity (0 services)"}
+             </div>`;
+
+        return `
+          <div class="lane${offline ? " offline" : ""}" style="border-top-color:${info.hex};">
+            <div class="lane-head">
+              <span>${host}</span>
+              <span class="worker-letter" style="background:${info.hex}; width:20px; height:20px; font-size:11px;">${info.letter}</span>
+            </div>
+            ${cards}
+          </div>
+        `;
+      }).join("");
+
+      wrap.querySelectorAll(".lane-card").forEach(card => {
+        card.addEventListener("click", () => {
+          state.selectedService = card.dataset.svc;
+          renderInspector();
+        });
+      });
+    }
+
+    function renderInspector() {
+      const body = document.getElementById("inspectorBody");
+      const svc = state.hoveredService || state.selectedService;
+      const r = state.simResult;
+      if (!svc || !r) {
+        body.innerHTML = `<div class="inspector-empty">Hover over any service node on the diagram (or click one in the Worker list) to inspect its CSP variable domain and anti-affinity neighbors.</div>`;
+        return;
+      }
+
+      const placement = getDisplayedPlacement();
+      const curHost = placement[svc];
+      const baseHost = state.activeBaseline[svc];
+      const domain = r.surviving_domains ? r.surviving_domains[svc] : state.hosts;
+      const meta = state.serviceMeta[svc] || { full_name: svc, tier: "Service" };
+      const edges = state.constraintMeta.filter(e => e.u === svc || e.v === svc);
+
+      const curColor = curHost ? WORKER_COLORS[curHost].hex : "#475569";
+      const itemsHtml = edges.map(e => {
+        const nbr = e.u === svc ? e.v : e.u;
+        const nbrHost = placement[nbr];
+        const nbrColor = nbrHost ? WORKER_COLORS[nbrHost].hex : "#475569";
+        const catColor = (CATEGORY_STYLE[e.category] || CATEGORY_STYLE.boundary).color;
+        return `
+          <li class="constraint-item">
+            <div>
+              <strong style="color:#f8fafc;">${svc} &ne; ${nbr}</strong>
+              <span style="color:var(--muted); margin-left:6px;">${e.reason.split(" (")[0]}</span>
+            </div>
+            <span class="host-pill" style="background:${nbrColor}; border:1px solid ${catColor};">
+              ${nbrHost || "?"}
+            </span>
+          </li>
+        `;
+      }).join("");
+
+      body.innerHTML = `
+        <div class="inspector-box">
+          <div class="inspector-header">
+            <div>
+              <strong style="font-size:15px;">${svc}</strong>
+              <span style="color:var(--muted); margin-left:6px;">${meta.full_name} &bull; ${meta.tier}</span>
+            </div>
+            <span class="host-pill" style="background:${curColor};">${curHost || "Unassigned"}</span>
+          </div>
+          <div style="color:#cbd5e1;">
+            <strong>Baseline:</strong> ${baseHost}
+            &nbsp;&bull;&nbsp;
+            <strong>Allowed Domain (${domain.length}):</strong> [${domain.map(h => h.replace("Worker-", "")).join(", ") || "EMPTY"}]
+          </div>
+          <div style="font-size:11.5px; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:0.04em;">
+            Anti-Affinity Constraints (${edges.length} neighbors)
+          </div>
+          <ul class="constraint-list">${itemsHtml}</ul>
+        </div>
+      `;
+    }
+
+    function renderTracePanel() {
+      const body = document.getElementById("traceBody");
+      const r = state.simResult;
+      if (!r || !r.feasible || !r.mpp_trace || r.mpp_trace.length === 0) {
+        body.innerHTML = `<div class="inspector-empty">${
+          r && !r.feasible
+            ? "Search halted after proving no 0-conflict coloring exists for the surviving hosts."
+            : "Click any Worker failure button and use Play / Next to replay MRV + AC-3 decisions."
+        }</div>`;
+        return;
+      }
+
+      const trace = r.mpp_trace;
+      const idx = state.traceIndex < 0 ? trace.length - 1 : state.traceIndex;
+      const step = trace[idx];
+      const isFinalView = state.traceIndex < 0;
+      const prunedEntries = Object.entries(step.ac3_pruned || {});
+
+      const prunedText = prunedEntries.length > 0
+        ? prunedEntries.map(([nbr, vals]) => `  &bull; Removed [${vals.join(", ")}] from D(${nbr})`).join("<br>")
+        : "  &bull; No additional neighbor values pruned at this step.";
+
+      body.innerHTML = `
+        <div class="trace-step-card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>${isFinalView ? `Final Optimal Solution (${trace.length} steps)` : `Step ${step.step} of ${trace.length}`}</strong>
+            <span style="font-size:11.5px; color:var(--muted);">Cumulative Migrations: <strong style="color:var(--gold);">${step.cumulative_cost}</strong></span>
+          </div>
+          <div class="trace-meta">
+            <span class="trace-tag">MRV Pick: ${step.variable} (|D|=${step.domain_before.length}, deg=${step.degree})</span>
+            <span class="trace-tag ${step.delta === 0 ? "delta0" : "delta1"}">
+              ${step.delta === 0 ? `STABLE on ${step.assigned_host} (&Delta;=0)` : `MIGRATED ${step.baseline_host} &rarr; ${step.assigned_host} (&Delta;=+1)`}
+            </span>
+          </div>
+          <div style="color:#cbd5e1;">
+            <strong>Candidate Domain before assignment:</strong> [${step.domain_before.join(", ")}]
+          </div>
+          <div class="trace-pruned">
+            <strong style="color:#7dd3fc;">AC-3 (MAC) Forward Pruning:</strong><br>
+            ${prunedText}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAuditTable() {
+      const tbody = document.getElementById("auditTableBody");
+      const r = state.simResult;
+      if (!r) return;
+
+      const placement = r.feasible
+        ? (state.algorithmView === "naive" ? r.naive_solution : r.mpp_solution)
+        : {};
+
+      tbody.innerHTML = [...state.services].sort().map(svc => {
+        const baseHost = state.activeBaseline[svc];
+        const newHost = placement[svc];
+        const baseColor = (WORKER_COLORS[baseHost] || { hex: "#475569" }).hex;
+        const newColor = newHost ? WORKER_COLORS[newHost].hex : "#475569";
+        const moved = r.feasible && newHost !== baseHost;
+        const domain = r.surviving_domains ? r.surviving_domains[svc] : state.hosts;
+        const meta = state.serviceMeta[svc] || { full_name: svc, tier: "" };
+
+        return `
+          <tr class="${moved ? "row-migrated" : ""}">
+            <td><strong>${svc}</strong></td>
+            <td style="color:var(--muted);">${meta.full_name}</td>
+            <td><span class="host-pill" style="background:${baseColor};">${baseHost}</span></td>
+            <td>
+              ${r.feasible
+                ? `<span class="host-pill" style="background:${newColor};">${newHost}</span>`
+                : `<span style="color:#fca5a5; font-weight:700;">UNASSIGNED</span>`}
+            </td>
+            <td style="font-family:monospace; font-size:11.5px; color:#cbd5e1;">
+              [${domain.map(h => h.replace("Worker-", "")).join(", ")}]
+            </td>
+            <td>
+              ${!r.feasible
+                ? `<span style="color:#fca5a5; font-weight:700;">BLOCKED</span>`
+                : moved
+                  ? `<span class="status-migrated">MIGRATED (${baseHost.replace("Worker-","")} &rarr; ${newHost.replace("Worker-","")})</span>`
+                  : `<span class="status-stable">STABLE</span>`}
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function updateToolbarState() {
+      document.getElementById("modeMpp").classList.toggle("btn-active", state.algorithmView === "mpp");
+      document.getElementById("modeNaive").classList.toggle("btn-active", state.algorithmView === "naive");
+      document.getElementById("viewGraphBtn").classList.toggle("btn-active", state.diagramView === "graph");
+      document.getElementById("viewLaneBtn").classList.toggle("btn-active", state.diagramView === "lanes");
+
+      document.getElementById("graphViewWrap").style.display = state.diagramView === "graph" ? "block" : "none";
+      document.getElementById("filterToolbar").style.display = state.diagramView === "graph" ? "flex" : "none";
+      document.getElementById("swimlaneView").classList.toggle("visible", state.diagramView === "lanes");
+
+      const canAdopt = Boolean(
+        state.simResult &&
+        state.simResult.feasible &&
+        (state.failedHosts.size > 0 || state.failedServices.size > 0)
+      );
+      document.getElementById("btnAdopt").disabled = !canAdopt;
+
+      const title = state.algorithmView === "naive"
+        ? "CSP Constraint Topology — Naive Unconstrained Rescheduler"
+        : "CSP Constraint Topology — MPP Minimal-Perturbation Recovery";
+      document.getElementById("diagramTitle").textContent = title;
+    }
+
+    // =========================================================================
+    // 6. Controls & Trace Playback
+    // =========================================================================
+    function stopPlayback() {
+      if (state.playTimer) {
+        clearInterval(state.playTimer);
+        state.playTimer = null;
+        document.getElementById("tracePlay").textContent = "Play";
+      }
+    }
+
+    function bindControls() {
+      document.getElementById("btnReset").addEventListener("click", () => {
+        state.activeBaseline = { ...state.initialBaseline };
+        state.failedHosts.clear();
+        state.failedServices.clear();
+        state.algorithmView = "mpp";
+        state.selectedService = null;
+        runSimulation();
+      });
+
+      document.getElementById("btnAdopt").addEventListener("click", () => {
+        if (!state.simResult || !state.simResult.feasible) return;
+        state.activeBaseline = { ...state.simResult.mpp_solution };
+        state.failedHosts.clear();
+        state.failedServices.clear();
+        runSimulation();
+      });
+
+      document.getElementById("presetWorkerB").addEventListener("click", () => {
+        state.activeBaseline = { ...state.initialBaseline };
+        state.failedHosts = new Set(["Worker-B"]);
+        state.failedServices.clear();
+        state.algorithmView = "mpp";
+        runSimulation();
+      });
+
+      document.getElementById("presetServicePayP").addEventListener("click", () => {
+        state.activeBaseline = { ...state.initialBaseline };
+        state.failedHosts.clear();
+        state.failedServices = new Set(["Pay-P"]);
+        state.algorithmView = "mpp";
+        runSimulation();
+      });
+
+      document.getElementById("presetDoubleOutage").addEventListener("click", () => {
+        state.activeBaseline = { ...state.initialBaseline };
+        state.failedHosts = new Set(["Worker-B", "Worker-E"]);
+        state.failedServices.clear();
+        state.algorithmView = "mpp";
+        runSimulation();
+      });
+
+      document.getElementById("presetHealthy").addEventListener("click", () => {
+        state.activeBaseline = { ...state.initialBaseline };
+        state.failedHosts.clear();
+        state.failedServices.clear();
+        state.algorithmView = "mpp";
+        runSimulation();
+      });
+
+      document.getElementById("modeMpp").addEventListener("click", () => {
+        state.algorithmView = "mpp";
+        renderAll();
+      });
+      document.getElementById("modeNaive").addEventListener("click", () => {
+        stopPlayback();
+        state.traceIndex = -1;
+        state.algorithmView = "naive";
+        renderAll();
+      });
+
+      document.getElementById("viewGraphBtn").addEventListener("click", () => {
+        state.diagramView = "graph";
+        updateToolbarState();
+      });
+      document.getElementById("viewLaneBtn").addEventListener("click", () => {
+        state.diagramView = "lanes";
+        updateToolbarState();
+      });
+
+      document.querySelectorAll(".filter-pills .pill").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".filter-pills .pill").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.categoryFilter = btn.dataset.cat;
+          renderGraph();
+        });
+      });
+
+      document.getElementById("toggleK4").addEventListener("change", ev => {
+        state.showK4Zone = ev.target.checked;
+        renderGraph();
+      });
+
+      document.getElementById("tracePrev").addEventListener("click", () => {
+        stopPlayback();
+        const trace = state.simResult?.mpp_trace || [];
+        if (!trace.length) return;
+        state.algorithmView = "mpp";
+        state.traceIndex = state.traceIndex < 0 ? trace.length - 1 : Math.max(0, state.traceIndex - 1);
+        renderAll();
+      });
+
+      document.getElementById("traceNext").addEventListener("click", () => {
+        stopPlayback();
+        const trace = state.simResult?.mpp_trace || [];
+        if (!trace.length) return;
+        state.algorithmView = "mpp";
+        if (state.traceIndex < 0) state.traceIndex = 0;
+        else if (state.traceIndex < trace.length - 1) state.traceIndex++;
+        else state.traceIndex = -1;
+        renderAll();
+      });
+
+      document.getElementById("traceAll").addEventListener("click", () => {
+        stopPlayback();
+        state.traceIndex = -1;
+        renderAll();
+      });
+
+      document.getElementById("tracePlay").addEventListener("click", () => {
+        const trace = state.simResult?.mpp_trace || [];
+        if (!trace.length) return;
+        if (state.playTimer) { stopPlayback(); return; }
+        state.algorithmView = "mpp";
+        state.traceIndex = 0;
+        document.getElementById("tracePlay").textContent = "Pause";
+        renderAll();
+        state.playTimer = setInterval(() => {
+          if (state.traceIndex >= trace.length - 1) {
+            stopPlayback();
+            state.traceIndex = -1;
+            renderAll();
+            return;
+          }
+          state.traceIndex++;
+          renderAll();
+        }, 850);
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>
